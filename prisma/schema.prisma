@@ -1,0 +1,186 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String      @id @default(cuid())
+  email             String      @unique
+  password          String
+  name              String?
+  role              Role        @default(ADMIN)
+  twoFactorEnabled  Boolean     @default(false)
+  twoFactorSecret   String?
+  
+  sessions          Session[]
+  auditLogs         AuditLog[]
+  
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  
+  @@map("users")
+}
+
+model Session {
+  id                String      @id @default(cuid())
+  userId            String
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token             String      @unique
+  refreshToken      String      @unique
+  expiresAt         DateTime
+  ipAddress         String?
+  userAgent         String?
+  
+  createdAt         DateTime    @default(now())
+  
+  @@map("sessions")
+}
+
+model Project {
+  id                String      @id @default(cuid())
+  title             String
+  slug              String      @unique
+  description       String
+  content           String      @db.Text
+  coverImage        String?
+  techStack         String[]
+  liveUrl           String?
+  githubUrl         String?
+  featured          Boolean     @default(false)
+  status            PublishStatus @default(DRAFT)
+  order             Int         @default(0)
+  
+  files             ProjectFile[]
+  
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  publishedAt       DateTime?
+  
+  @@map("projects")
+}
+
+model BlogPost {
+  id                String      @id @default(cuid())
+  title             String
+  slug              String      @unique
+  excerpt           String?
+  content           String      @db.Text
+  coverImage        String?
+  tags              String[]
+  status            PublishStatus @default(DRAFT)
+  views             Int         @default(0)
+  
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String[]
+  
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  publishedAt       DateTime?
+  scheduledFor      DateTime?
+  
+  @@map("blog_posts")
+}
+
+model Skill {
+  id                String      @id @default(cuid())
+  name              String
+  category          String
+  proficiency       Int         @default(50)
+  icon              String?
+  description       String?
+  visible           Boolean     @default(true)
+  order             Int         @default(0)
+  
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  
+  @@map("skills")
+}
+
+model File {
+  id                String      @id @default(cuid())
+  name              String
+  originalName      String
+  path              String
+  url               String
+  mimeType          String
+  size              Int
+  category          String?
+  tags              String[]
+  description       String?
+  visible           Boolean     @default(true)
+  
+  projectFiles      ProjectFile[]
+  
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  
+  @@map("files")
+}
+
+model ProjectFile {
+  id                String      @id @default(cuid())
+  projectId         String
+  fileId            String
+  
+  project           Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  file              File        @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  
+  createdAt         DateTime    @default(now())
+  
+  @@unique([projectId, fileId])
+  @@map("project_files")
+}
+
+model Settings {
+  id                String      @id @default(cuid())
+  key               String      @unique
+  value             String      @db.Text
+  type              SettingType @default(STRING)
+  description       String?
+  
+  updatedAt         DateTime    @updatedAt
+  
+  @@map("settings")
+}
+
+model AuditLog {
+  id                String      @id @default(cuid())
+  userId            String?
+  user              User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action            String
+  entity            String
+  entityId          String?
+  details           String?     @db.Text
+  ipAddress         String?
+  userAgent         String?
+  
+  createdAt         DateTime    @default(now())
+  
+  @@map("audit_logs")
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SettingType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
